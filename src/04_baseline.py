@@ -12,23 +12,28 @@ from sklearn.metrics import f1_score, precision_score, recall_score
 
 from prep import K
 
-valid = pd.read_csv('data/valid.csv')
-y = valid['severe']
+valid = pd.read_csv('data/valid.csv')   # 기준선은 학습이 없으니 Valid 만 읽어서 바로 채점
+y = valid['severe']                     # 정답
 
 
 def human_rule(d):
     """학생이 정한 규칙. 1 = 중증으로 판단."""
-    shock_index = d['HR'] / d['SBP']                     # 심박수 ÷ 수축기 혈압
+    # 각 줄은 환자마다 True/False 가 들어간 열이 된다.  | 는 '또는', & 는 '그리고'
+    shock_index = d['HR'] / d['SBP']                     # 심박수 ÷ 수축기 혈압 (쇼크 지수)
+    # 가. KTAS 1차 고려사항: 의식 저하, 저산소, 저혈압
     ga = (d['Mental'] >= 2) | (d['Saturation'] < 92) | (d['SBP'] < 90)
+    # 나. 혈역학 장애: 쇼크 지수, 너무 빠르거나 느린 맥박·호흡
     na = (shock_index >= 1.0) | (d['HR'] >= 131) | (d['HR'] <= 40) | (d['RR'] >= 25) | (d['RR'] <= 8)
+    # 다. 고령 + 경미한 이상
     da = (d['Age'] >= 65) & ((d['SBP'] < 110) | (d['HR'] >= 110) | (d['Saturation'] < 95))
+    # 가·나·다 중 하나라도 True 면 1(중증). 조건별 결과도 같이 돌려줘서 몇 명이 걸렸는지 본다
     return (ga | na | da).astype(int), ga, na, da
 
 
-rows = []
+rows = []   # 순위표에 넣을 줄을 하나씩 모으는 목록
 
 # ---------- 1) 아무것도 안 함 ----------
-p0 = pd.Series(0, index=y.index)
+p0 = pd.Series(0, index=y.index)   # 모든 환자를 0(경증)으로 판단
 rows.append({
     '모델': '아무것도 안 함', '종류': '기준선',
     '정밀도': None, '재현율': recall_score(y, p0), 'F1': f1_score(y, p0, zero_division=0), 'AUC': 0.5,
@@ -37,7 +42,7 @@ rows.append({
 })
 
 # ---------- 2) 사람 규칙 ----------
-p1, ga, na, da = human_rule(valid)
+p1, ga, na, da = human_rule(valid)   # p1: 규칙의 판단 (1 = 중증)
 n_flag = int(p1.sum())
 rows.append({
     '모델': '사람 규칙', '종류': '기준선',
@@ -51,10 +56,10 @@ for name, part in [('가', ga), ('나', na), ('다', da)]:
     print(f'  조건 {name}: {int(part.sum()):3d}명 해당, 그중 진짜 중증 {int(y[part].sum())}명')
 print(f'  잡은 중증 {int(y[p1 == 1].sum())} / {int(y.sum())}명')
 
-# 부분 집단: 119 이송 환자, 의식 명료 환자
+# 부분 집단에서 규칙이 중증을 몇 명 잡았나 (Arrival mode 2 = 119 이송, Mental 1 = 의식 명료)
 for label, m in [('119 이송', valid['Arrival mode'] == 2), ('의식 명료', valid['Mental'] == 1)]:
     print(f'  [{label}] 중증 {int(y[m].sum())}명 중 {int(y[m & (p1 == 1)].sum())}명 잡음')
 
-os.makedirs('results', exist_ok=True)
+os.makedirs('results', exist_ok=True)   # results 폴더가 없으면 만든다
 pd.DataFrame(rows).to_csv('results/baseline.csv', index=False)
 print(pd.DataFrame(rows).round(3).to_string(index=False))

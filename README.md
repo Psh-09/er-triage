@@ -26,6 +26,9 @@ python src/03_explore.py   # → figures/fig1_mental.png, fig2_vitals.png
 python src/04_baseline.py  # → results/baseline.csv (기준선 2개)
 python src/05_models.py    # → scoreboard.csv (기준선 + 모델 4개)
 python src/05b_scoreboard_plot.py  # → figures/fig3_scoreboard.png
+python src/06_overfit.py   # → figures/fig4_overfit.png, results/overfit.csv
+python src/07_threshold.py # → figures/fig5_threshold.png, results/threshold.csv
+python src/08_explain.py   # → figures/fig6_importance.png, fig7_shap.png, results/importance.csv
 ```
 
 이후 단계(기준선, 모델 비교, 과적합, 임계값, 해석, 최종 판정)는 진행하면서 추가한다.
